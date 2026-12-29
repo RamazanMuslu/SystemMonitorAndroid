@@ -1,0 +1,5 @@
+<resources>
+    <string translatable="false" name="app_name">SystemMonitor</string>
+    <string translatable="false" name="app_verify_tag">app-verify</string>
+    <string translatable="false" name="app_verify_value">systemmonitor-verify</string>
+</resources>
