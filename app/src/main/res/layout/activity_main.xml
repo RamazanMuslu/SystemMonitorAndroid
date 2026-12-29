@@ -23,7 +23,7 @@
             android:layout_marginEnd="8dp"
             android:alpha="0.65"
             android:background="@android:drawable/dialog_holo_dark_frame"
-            android:contentDescription="Ayarlar"
+            android:contentDescription="@string/cd_settings"
             android:src="@android:drawable/ic_menu_preferences" />
 
         <ImageButton
@@ -32,7 +32,7 @@
             android:layout_height="40dp"
             android:alpha="0.65"
             android:background="@android:drawable/dialog_holo_dark_frame"
-            android:contentDescription="Yenile"
+            android:contentDescription="@string/cd_refresh"
             android:src="@android:drawable/ic_popup_sync" />
     </LinearLayout>
 
@@ -50,7 +50,7 @@
             android:id="@+id/tvPermissionTitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Bağlantı / URL Hatası"
+            android:text="@string/permission_title_default"
             android:textColor="#FFFFFF"
             android:textSize="20sp"
             android:textStyle="bold" />
@@ -61,7 +61,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
             android:gravity="center"
-            android:text="Lütfen geçerli bir web adresi girin."
+            android:text="@string/permission_desc_default"
             android:textColor="#CCCCCC"
             android:textSize="14sp" />
 
@@ -75,14 +75,14 @@
                 android:id="@+id/btnGrantOrSettings"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="İzin Ver" />
+                android:text="@string/btn_grant_permission" />
 
             <Button
                 android:id="@+id/btnExitApp"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="12dp"
-                android:text="Çıkış" />
+                android:text="@string/btn_exit" />
         </LinearLayout>
     </LinearLayout>
 </FrameLayout>

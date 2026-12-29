@@ -1,6 +1,7 @@
 package com.ramazanmuslu.systemmonitor
 
 import android.annotation.SuppressLint
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -19,14 +20,12 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
-import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.TextView
-import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
-import androidx.core.content.ContextCompat
+import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
     private val reqCodePermissions = 1001
@@ -40,73 +39,72 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnGrantOrSettings: Button
     private lateinit var btnExitApp: Button
 
-    private val prefsName = "kiosk_prefs"
-    private val keyTargetUrl = "target_url"
+    private enum class GateAction {
+        PERMISSION,
+        SETTINGS,
+        RETRY
+    }
 
-    private var gateOpensSettings = false
+    private var gateAction = GateAction.PERMISSION
 
-    private fun showGate(message: String, openSettings: Boolean = false, title: String = "Uyarı") {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(SettingsPrefs.wrapContext(newBase))
+    }
+
+    private val settingsLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        enableImmersiveMode()
+        if (result.resultCode == RESULT_OK) {
+            val languageChanged = result.data?.getBooleanExtra(
+                SettingsActivity.EXTRA_LANGUAGE_CHANGED,
+                false
+            ) == true
+            if (languageChanged) {
+                recreate()
+                return@registerForActivityResult
+            }
+            targetUrl = SettingsPrefs.getTargetUrl(this)
+            applyWebViewZoomSettings()
+            if (targetUrl.isNotEmpty()) {
+                hidePermissionGate()
+                webView.loadUrl(targetUrl)
+            }
+        }
+    }
+
+    private fun showGate(
+        message: String,
+        openSettings: Boolean = false,
+        title: String = getString(R.string.alert_title)
+    ) {
         if (!::permissionGate.isInitialized) return
-        gateOpensSettings = openSettings
+        gateAction = if (openSettings) GateAction.SETTINGS else GateAction.RETRY
         runOnUiThread {
             tvPermissionTitle.text = title
             tvPermissionDesc.text = message
-            btnGrantOrSettings.text = if (openSettings) "URL Değiştir" else "Tekrar Dene"
+            btnGrantOrSettings.text = getString(
+                if (openSettings) R.string.btn_change_url else R.string.btn_retry
+            )
             permissionGate.visibility = View.VISIBLE
             webView.visibility = View.GONE
         }
     }
 
-    private fun getSavedTargetUrl(): String {
-        val prefs = getSharedPreferences(prefsName, MODE_PRIVATE)
-        val saved = prefs.getString(keyTargetUrl, null)?.trim()
-        if (!saved.isNullOrEmpty() && isValidHttpUrl(saved)) {
-            return saved
+    private fun openSettings() {
+        settingsLauncher.launch(Intent(this, SettingsActivity::class.java))
+    }
+
+    private fun applyWebViewZoomSettings() {
+        val smallScreen = isSmallScreen()
+        val userScalable = SettingsPrefs.isUserScalable(this)
+        with(webView.settings) {
+            loadWithOverviewMode = smallScreen
+            useWideViewPort = smallScreen
+            builtInZoomControls = smallScreen && userScalable
+            displayZoomControls = false
+            setSupportZoom(smallScreen && userScalable)
         }
-        return ""
-    }
-
-    private fun saveTargetUrl(url: String) {
-        getSharedPreferences(prefsName, MODE_PRIVATE)
-            .edit()
-            .putString(keyTargetUrl, url.trim())
-            .commit()
-    }
-
-    private fun isValidHttpUrl(url: String): Boolean {
-        val uri = Uri.parse(url.trim())
-        return (uri.scheme == "http" || uri.scheme == "https") && !uri.host.isNullOrBlank()
-    }
-
-    private fun showSettingsDialog() {
-        val input = EditText(this).apply {
-            setText(targetUrl)
-            hint = "http://192.168.1.245:8844/"
-            setSingleLine(true)
-            setSelection(text.length)
-        }
-
-        AlertDialog.Builder(this)
-            .setTitle("Web Adresi Ayarı")
-            .setView(input)
-            .setPositiveButton("Kaydet") { _, _ ->
-                val raw = input.text.toString().trim()
-                if (isValidHttpUrl(raw)) {
-                    saveTargetUrl(raw)
-                    targetUrl = raw
-                    hidePermissionGate()
-                    webView.loadUrl(targetUrl)
-                } else {
-                    Toast.makeText(
-                        this,
-                        "Geçerli bir http:// veya https:// adresi gir",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                }
-            }
-            .setNegativeButton("İptal", null)
-            .setOnDismissListener { enableImmersiveMode() }
-            .show()
     }
 
     private fun isSmallScreen(): Boolean {
@@ -143,14 +141,15 @@ class MainActivity : AppCompatActivity() {
             val permanentlyDenied = permissions.any {
                 !ActivityCompat.shouldShowRequestPermissionRationale(this, it)
             }
+            gateAction = GateAction.PERMISSION
             permissionGate.visibility = View.VISIBLE
             webView.visibility = View.GONE
             if (permanentlyDenied) {
-                btnGrantOrSettings.text = "Ayarları Aç"
-                tvPermissionDesc.text = "İzin daha önce reddedildi. Ayarlar ekranından verip geri dönün."
+                btnGrantOrSettings.text = getString(R.string.btn_open_settings)
+                tvPermissionDesc.text = getString(R.string.permission_permanently_denied)
             } else {
-                btnGrantOrSettings.text = "İzin Ver"
-                tvPermissionDesc.text = "Devam etmek için gerekli izinleri onaylayın."
+                btnGrantOrSettings.text = getString(R.string.btn_grant_permission)
+                tvPermissionDesc.text = getString(R.string.permission_request_rationale)
             }
         }
     }
@@ -161,7 +160,7 @@ class MainActivity : AppCompatActivity() {
         enableImmersiveMode()
         setContentView(R.layout.activity_main)
 
-        // 1. Önce tüm view'ları bağla
+        // 1. Bind all views first
         webView = findViewById(R.id.webView)
         permissionGate = findViewById(R.id.permissionGateLayout)
         tvPermissionTitle = findViewById(R.id.tvPermissionTitle)
@@ -171,24 +170,27 @@ class MainActivity : AppCompatActivity() {
         val btnSettings: ImageButton = findViewById(R.id.btnSettings)
         val btnRefresh: ImageButton = findViewById(R.id.btnRefresh)
 
-        targetUrl = getSavedTargetUrl()
+        targetUrl = SettingsPrefs.getTargetUrl(this)
 
-        // 2. Buton listener'ları
-        btnSettings.setOnClickListener { showSettingsDialog() }
+        // 2. Button listeners
+        btnSettings.setOnClickListener { openSettings() }
         btnRefresh.setOnClickListener {
             if (targetUrl.isNotEmpty()) webView.reload()
         }
         btnExitApp.setOnClickListener { finishAffinity() }
 
         btnGrantOrSettings.setOnClickListener {
-            if (gateOpensSettings) {
-                showSettingsDialog()
-                return@setOnClickListener
-            }
-            if (btnGrantOrSettings.text == "Tekrar Dene") {
-                hidePermissionGate()
-                if (targetUrl.isNotEmpty()) webView.loadUrl(targetUrl) else webView.reload()
-                return@setOnClickListener
+            when (gateAction) {
+                GateAction.SETTINGS -> {
+                    openSettings()
+                    return@setOnClickListener
+                }
+                GateAction.RETRY -> {
+                    hidePermissionGate()
+                    if (targetUrl.isNotEmpty()) webView.loadUrl(targetUrl) else webView.reload()
+                    return@setOnClickListener
+                }
+                GateAction.PERMISSION -> Unit
             }
 
             val needed = requiredRuntimePermissions()
@@ -203,22 +205,15 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // 3. WebView ayarları
-        val smallScreen = isSmallScreen()
-
+        // 3. WebView settings
         with(webView.settings) {
             javaScriptEnabled = true
             domStorageEnabled = true
             databaseEnabled = false
             mediaPlaybackRequiresUserGesture = true
             setSupportMultipleWindows(false)
-
-            loadWithOverviewMode = smallScreen
-            useWideViewPort = smallScreen
-            builtInZoomControls = smallScreen
-            displayZoomControls = false
-            setSupportZoom(smallScreen)
         }
+        applyWebViewZoomSettings()
         webView.setInitialScale(0)
 
         webView.webChromeClient = object : WebChromeClient() {
@@ -263,11 +258,11 @@ class MainActivity : AppCompatActivity() {
                 val desc = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) error?.description?.toString().orEmpty() else ""
 
                 if (desc.contains("LOCAL_NETWORK", ignoreCase = true)) {
-                    showGate("Yerel ağ izni engellendi. targetSdk'yı 34 yap veya adresi HTTPS/proxy üzerinden ver.")
+                    showGate(getString(R.string.error_local_network_blocked))
                     return
                 }
 
-                showGate("Bağlantı hatası ($code): $desc")
+                showGate(getString(R.string.error_connection, code, desc))
             }
 
             override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
@@ -289,21 +284,25 @@ class MainActivity : AppCompatActivity() {
                         view.stopLoading()
                         view.loadUrl("about:blank")
                         showGate(
-                            "Bu adres geçerli bir System Monitor arayüzü değil. Lütfen URL'yi değiştirin.",
+                            getString(R.string.error_invalid_interface),
                             openSettings = true
                         )
                         Log.d("VERIFY", "Tag: $clean")
                         return@evaluateJavascript
                     }
 
-                    // İmza doğrulandı -> sayfayı göster
+                    // Signature verified -> show page
                     hidePermissionGate()
                     view.visibility = View.VISIBLE
 
-                    if (!smallScreen) return@evaluateJavascript
+                    if (!isSmallScreen()) return@evaluateJavascript
 
                     val widthDp = view.width / resources.displayMetrics.density
                     val scale = (widthDp / 1280f).coerceIn(0.25f, 1.0f)
+                    val scaleStr = String.format(Locale.US, "%.3f", scale)
+                    val minScaleStr = SettingsPrefs.formatScale(SettingsPrefs.getMinScale(this@MainActivity))
+                    val maxScaleStr = SettingsPrefs.formatScale(SettingsPrefs.getMaxScale(this@MainActivity))
+                    val scalableStr = if (SettingsPrefs.isUserScalable(this@MainActivity)) "yes" else "no"
                     view.evaluateJavascript(
                         """
                         (function() {
@@ -313,8 +312,8 @@ class MainActivity : AppCompatActivity() {
                                 meta.name = 'viewport';
                                 document.head.appendChild(meta);
                             }
-                            meta.content = 'width=1280, initial-scale=${"%.3f".format(scale)}, minimum-scale=0.75, maximum-scale=3.0, user-scalable=yes';
-                            document.documentElement.style.zoom = '${"%.3f".format(scale)}';
+                            meta.content = 'width=1280, initial-scale=$scaleStr, minimum-scale=$minScaleStr, maximum-scale=$maxScaleStr, user-scalable=$scalableStr';
+                            document.documentElement.style.zoom = '$scaleStr';
                         })();
                         """.trimIndent(),
                         null
@@ -323,9 +322,9 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // 4. Her şey hazır olduktan sonra URL'yi yükle
+        // 4. Load URL once everything is ready
         if (targetUrl.isEmpty()) {
-            showGate("Henüz bir web adresi kaydedilmedi. Lütfen URL girin.", openSettings = true)
+            showGate(getString(R.string.error_no_url_saved), openSettings = true)
         } else if (savedInstanceState == null) {
             webView.loadUrl(targetUrl)
         } else {

@@ -1,0 +1,37 @@
+<resources>
+    <!-- Main screen -->
+    <string name="cd_settings">Ayarlar</string>
+    <string name="cd_refresh">Yenile</string>
+    <string name="alert_title">Uyarı</string>
+    <string name="permission_title_default">Bağlantı / URL Hatası</string>
+    <string name="permission_desc_default">Lütfen geçerli bir web adresi girin.</string>
+    <string name="btn_grant_permission">İzin Ver</string>
+    <string name="btn_open_settings">Ayarları Aç</string>
+    <string name="btn_change_url">URL Değiştir</string>
+    <string name="btn_retry">Tekrar Dene</string>
+    <string name="btn_exit">Çıkış</string>
+    <string name="permission_permanently_denied">İzin daha önce reddedildi. Ayarlar ekranından verip geri dönün.</string>
+    <string name="permission_request_rationale">Devam etmek için gerekli izinleri onaylayın.</string>
+    <string name="error_local_network_blocked">Yerel ağ izni engellendi. targetSdk\'yı 34 yap veya adresi HTTPS/proxy üzerinden ver.</string>
+    <string name="error_connection">Bağlantı hatası (%1$d): %2$s</string>
+    <string name="error_invalid_interface">Bu adres geçerli bir System Monitor arayüzü değil. Lütfen URL\'yi değiştirin.</string>
+    <string name="error_no_url_saved">Henüz bir web adresi kaydedilmedi. Lütfen URL girin.</string>
+
+    <!-- Settings screen -->
+    <string name="settings_title">Ayarlar</string>
+    <string name="label_target_url">Web Adresi (URL)</string>
+    <string name="label_min_scale">Minimum Ölçek (0.10 - 5.00)</string>
+    <string name="label_max_scale">Maksimum Ölçek (0.10 - 5.00)</string>
+    <string name="label_user_scalable">Ölçeklenebilir (Yakınlaştırma / Uzaklaştırma)</string>
+    <string name="label_language">Dil</string>
+    <string name="language_system">Sistem</string>
+    <string name="language_english">İngilizce</string>
+    <string name="language_turkish">Türkçe</string>
+    <string name="btn_reset_defaults">Varsayılan</string>
+    <string name="btn_cancel">İptal</string>
+    <string name="btn_save">Kaydet</string>
+    <string name="error_invalid_url">Geçerli bir http:// veya https:// adresi girin</string>
+    <string name="error_invalid_min_scale">Minimum ölçek 0.10 ile 5.00 arasında olmalı</string>
+    <string name="error_invalid_max_scale">Maksimum ölçek 0.10 ile 5.00 arasında olmalı</string>
+    <string name="error_min_greater_than_max">Minimum ölçek, maksimum ölçekten büyük olamaz</string>
+</resources>
